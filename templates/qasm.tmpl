@@ -1,0 +1,8 @@
+OPENQASM 2.0;
+include "qelib1.inc";
+
+qreg q[{{.QubitCount}}];
+{{if gt .MeasurementCount 0}}creg c[{{.MeasurementCount}}];
+{{end}}
+{{range .Gates}}{{.Instruction}}
+{{end}}

@@ -1,38 +1,55 @@
 package qo
 
 import (
+	"bytes"
+	_ "embed"
 	"fmt"
-	"strings"
+	"text/template"
 )
+
+//go:embed templates/qasm.tmpl
+var qasmTemplate string
+
+// QASMGate represents a gate instruction for QASM export
+type QASMGate struct {
+	Instruction string
+}
+
+// QASMData holds the data needed to render a QASM template
+type QASMData struct {
+	QubitCount       int
+	MeasurementCount int
+	Gates            []QASMGate
+}
 
 // ToQasm converts the circuit to OpenQASM 2.0 format.
 func (c *Circuit) ToQasm() string {
-	var sb strings.Builder
-
-	sb.WriteString("OPENQASM 2.0;\n")
-	sb.WriteString("include \"qelib1.inc\";\n\n")
-
-	sb.WriteString(fmt.Sprintf("qreg q[%d];\n", c.QubitCount))
-
-	mc := c.countMeasurements()
-	if mc > 0 {
-		sb.WriteString(fmt.Sprintf("creg c[%d];\n", mc))
+	data := QASMData{
+		QubitCount:       c.QubitCount,
+		MeasurementCount: c.countMeasurements(),
+		Gates:            make([]QASMGate, 0, len(c.Gates)),
 	}
 
-	sb.WriteString("\n")
-
-	midx := 0
+	measurementIndex := 0
 	for _, gate := range c.Gates {
-		qasmInstr, err := c.gateToQASM(gate, &midx)
+		instruction, err := c.gateToQASM(gate, &measurementIndex)
 		if err != nil {
 			panic(err)
 		}
-
-		sb.WriteString(qasmInstr)
-		sb.WriteString("\n")
+		data.Gates = append(data.Gates, QASMGate{Instruction: instruction})
 	}
 
-	return sb.String()
+	tmpl, err := template.New("qasm").Parse(qasmTemplate)
+	if err != nil {
+		panic(fmt.Sprintf("failed to parse QASM template: %v", err))
+	}
+
+	var buf bytes.Buffer
+	if err := tmpl.Execute(&buf, data); err != nil {
+		panic(fmt.Sprintf("failed to execute QASM template: %v", err))
+	}
+
+	return buf.String()
 }
 
 // countMeasurements returns the number of measurement gates in the circuit
