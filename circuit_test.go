@@ -2,119 +2,85 @@ package qo
 
 import (
 	"testing"
+
+	"github.com/stretchr/testify/assert"
 )
 
 func TestNewCircuit(t *testing.T) {
 	c := NewCircuit(5)
-	if c.QubitCount != 5 {
-		t.Errorf("Expected qubit count 5, got %d", c.QubitCount)
-	}
-	if len(c.Gates) != 0 {
-		t.Errorf("Expected 0 gates, got %d", len(c.Gates))
-	}
+	assert.Equal(t, 5, c.QubitCount, "Expected qubit count 5")
+	assert.Equal(t, 0, len(c.Gates), "Expected 0 gates")
 }
 
 func TestNewCircuitPanicsOnInvalidQubitCount(t *testing.T) {
-	defer func() {
-		if r := recover(); r == nil {
-			t.Error("Expected panic for 0 qubits")
-		}
-	}()
-	NewCircuit(0)
+	assert.Panics(t, func() {
+		NewCircuit(0)
+	}, "Expected panic for 0 qubits")
 }
 
 func TestNewCircuitPanicsOnTooManyQubits(t *testing.T) {
-	defer func() {
-		if r := recover(); r == nil {
-			t.Error("Expected panic for >25 qubits")
-		}
-	}()
-	NewCircuit(26)
+	assert.Panics(t, func() {
+		NewCircuit(26)
+	}, "Expected panic for >25 qubits")
 }
 
 func TestAddSingleQubitGate(t *testing.T) {
 	c := NewCircuit(3)
 	c.H(0)
 
-	if len(c.Gates) != 1 {
-		t.Errorf("Expected 1 gate, got %d", len(c.Gates))
-	}
-	if c.Gates[0].Type != GateH {
-		t.Errorf("Expected Hadamard gate, got %s", c.Gates[0].Type)
-	}
-	if len(c.Gates[0].Targets) != 1 || c.Gates[0].Targets[0] != 0 {
-		t.Error("Expected target qubit 0")
-	}
+	assert.Equal(t, 1, len(c.Gates), "Expected 1 gate")
+	assert.Equal(t, GateH, c.Gates[0].Type, "Expected Hadamard gate")
+	assert.Equal(t, 1, len(c.Gates[0].Targets), "Expected 1 target")
+	assert.Equal(t, Qubit(0), c.Gates[0].Targets[0], "Expected target qubit 0")
 }
 
 func TestAddTwoQubitGate(t *testing.T) {
 	c := NewCircuit(3)
 	c.CX(0, 1)
 
-	if len(c.Gates) != 1 {
-		t.Errorf("Expected 1 gate, got %d", len(c.Gates))
-	}
-	if c.Gates[0].Type != GateCX {
-		t.Errorf("Expected CNOT gate, got %s", c.Gates[0].Type)
-	}
-	if len(c.Gates[0].Targets) != 2 {
-		t.Error("Expected 2 target qubits")
-	}
-	if c.Gates[0].Targets[0] != 0 || c.Gates[0].Targets[1] != 1 {
-		t.Error("Expected target qubits 0 and 1")
-	}
+	assert.Equal(t, 1, len(c.Gates), "Expected 1 gate")
+	assert.Equal(t, GateCX, c.Gates[0].Type, "Expected CNOT gate")
+	assert.Equal(t, 2, len(c.Gates[0].Targets), "Expected 2 target qubits")
+	assert.Equal(t, Qubit(0), c.Gates[0].Targets[0], "Expected target qubit 0")
+	assert.Equal(t, Qubit(1), c.Gates[0].Targets[1], "Expected target qubit 1")
 }
 
 func TestFluentAPI(t *testing.T) {
 	c := NewCircuit(3)
 	c.H(0).CX(0, 1).X(2).Z(1)
 
-	if len(c.Gates) != 4 {
-		t.Errorf("Expected 4 gates, got %d", len(c.Gates))
-	}
+	assert.Equal(t, 4, len(c.Gates), "Expected 4 gates")
 }
 
 func TestGateCountAndDepth(t *testing.T) {
 	c := NewCircuit(2)
 	c.H(0).CX(0, 1).X(1)
 
-	if c.GateCount() != 3 {
-		t.Errorf("Expected gate count 3, got %d", c.GateCount())
-	}
-	if c.Depth() != 3 {
-		t.Errorf("Expected depth 3, got %d", c.Depth())
-	}
+	assert.Equal(t, 3, c.GateCount(), "Expected gate count 3")
+	assert.Equal(t, 3, c.Depth(), "Expected depth 3")
 }
 
 func TestInvalidQubitIndexPanics(t *testing.T) {
-	defer func() {
-		if r := recover(); r == nil {
-			t.Error("Expected panic for invalid qubit index")
-		}
-	}()
-
-	c := NewCircuit(2)
-	c.H(5) // Invalid: only qubits 0 and 1 exist
+	assert.Panics(t, func() {
+		c := NewCircuit(2)
+		c.H(5) // Invalid: only qubits 0 and 1 exist
+	}, "Expected panic for invalid qubit index")
 }
 
 func TestParametricGates(t *testing.T) {
 	c := NewCircuit(1)
 	c.Rx(0, 1.57).Ry(0, 3.14).Rz(0, 0.785)
 
-	if len(c.Gates) != 3 {
-		t.Errorf("Expected 3 gates, got %d", len(c.Gates))
-	}
+	assert.Equal(t, 3, len(c.Gates), "Expected 3 gates")
 
-	// Check that parameters are stored
-	if len(c.Gates[0].Params) == 0 || c.Gates[0].Params[0] != 1.57 {
-		t.Error("Rx parameter not stored correctly")
-	}
-	if len(c.Gates[1].Params) == 0 || c.Gates[1].Params[0] != 3.14 {
-		t.Error("Ry parameter not stored correctly")
-	}
-	if len(c.Gates[2].Params) == 0 || c.Gates[2].Params[0] != 0.785 {
-		t.Error("Rz parameter not stored correctly")
-	}
+	assert.NotEmpty(t, c.Gates[0].Params, "Rx should have parameters")
+	assert.Equal(t, 1.57, c.Gates[0].Params[0], "Rx parameter not stored correctly")
+
+	assert.NotEmpty(t, c.Gates[1].Params, "Ry should have parameters")
+	assert.Equal(t, 3.14, c.Gates[1].Params[0], "Ry parameter not stored correctly")
+
+	assert.NotEmpty(t, c.Gates[2].Params, "Rz should have parameters")
+	assert.Equal(t, 0.785, c.Gates[2].Params[0], "Rz parameter not stored correctly")
 }
 
 func TestAllSingleQubitGates(t *testing.T) {
@@ -123,9 +89,7 @@ func TestAllSingleQubitGates(t *testing.T) {
 
 	expected := []GateType{GateH, GateX, GateY, GateZ, GateS, GateT}
 	for i, gate := range c.Gates {
-		if gate.Type != expected[i] {
-			t.Errorf("Gate %d: expected %s, got %s", i, expected[i], gate.Type)
-		}
+		assert.Equal(t, expected[i], gate.Type, "Gate %d mismatch", i)
 	}
 }
 
@@ -135,9 +99,7 @@ func TestAllTwoQubitGates(t *testing.T) {
 
 	expected := []GateType{GateCX, GateCZ, GateSWAP}
 	for i, gate := range c.Gates {
-		if gate.Type != expected[i] {
-			t.Errorf("Gate %d: expected %s, got %s", i, expected[i], gate.Type)
-		}
+		assert.Equal(t, expected[i], gate.Type, "Gate %d mismatch", i)
 	}
 }
 
@@ -145,12 +107,9 @@ func TestMeasure(t *testing.T) {
 	c := NewCircuit(2)
 	c.H(0).Measure(0).Measure(1)
 
-	if len(c.Gates) != 3 {
-		t.Errorf("Expected 3 gates, got %d", len(c.Gates))
-	}
-	if c.Gates[1].Type != GateMeasure || c.Gates[2].Type != GateMeasure {
-		t.Error("Expected measurement gates")
-	}
+	assert.Equal(t, 3, len(c.Gates), "Expected 3 gates")
+	assert.Equal(t, GateMeasure, c.Gates[1].Type, "Expected measurement gate at index 1")
+	assert.Equal(t, GateMeasure, c.Gates[2].Type, "Expected measurement gate at index 2")
 }
 
 func TestMetadata(t *testing.T) {
@@ -158,10 +117,6 @@ func TestMetadata(t *testing.T) {
 	c.Metadata["author"] = "test"
 	c.Metadata["version"] = "1.0"
 
-	if c.Metadata["author"] != "test" {
-		t.Error("Metadata not stored correctly")
-	}
-	if c.Metadata["version"] != "1.0" {
-		t.Error("Metadata not stored correctly")
-	}
+	assert.Equal(t, "test", c.Metadata["author"], "Metadata author not stored correctly")
+	assert.Equal(t, "1.0", c.Metadata["version"], "Metadata version not stored correctly")
 }

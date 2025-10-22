@@ -3,6 +3,8 @@ package qo
 import (
 	"math"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
 )
 
 func TestSimulatorInitialState(t *testing.T) {
@@ -12,13 +14,9 @@ func TestSimulatorInitialState(t *testing.T) {
 	probs := sim.GetProbabilities()
 
 	// Initial state should be |00⟩
-	if math.Abs(probs[0]-1.0) > epsilon {
-		t.Errorf("Expected |00⟩ probability to be 1, got %v", probs[0])
-	}
+	assert.InDelta(t, 1.0, probs[0], epsilon, "Expected |00⟩ probability to be 1")
 	for i := 1; i < len(probs); i++ {
-		if math.Abs(probs[i]) > epsilon {
-			t.Errorf("Expected state %d probability to be 0, got %v", i, probs[i])
-		}
+		assert.InDelta(t, 0.0, probs[i], epsilon, "Expected state %d probability to be 0", i)
 	}
 }
 
@@ -32,12 +30,8 @@ func TestSimulatorSingleQubitX(t *testing.T) {
 	probs := result.Probabilities()
 
 	// After X on |0⟩, we should have |1⟩
-	if math.Abs(probs[0]) > epsilon {
-		t.Errorf("Expected |0⟩ probability to be 0, got %v", probs[0])
-	}
-	if math.Abs(probs[1]-1.0) > epsilon {
-		t.Errorf("Expected |1⟩ probability to be 1, got %v", probs[1])
-	}
+	assert.InDelta(t, 0.0, probs[0], epsilon, "Expected |0⟩ probability to be 0")
+	assert.InDelta(t, 1.0, probs[1], epsilon, "Expected |1⟩ probability to be 1")
 }
 
 func TestSimulatorHadamard(t *testing.T) {
@@ -51,12 +45,8 @@ func TestSimulatorHadamard(t *testing.T) {
 
 	// After H on |0⟩, equal superposition
 	expected := 0.5
-	if math.Abs(probs[0]-expected) > epsilon {
-		t.Errorf("Expected |0⟩ probability to be %v, got %v", expected, probs[0])
-	}
-	if math.Abs(probs[1]-expected) > epsilon {
-		t.Errorf("Expected |1⟩ probability to be %v, got %v", expected, probs[1])
-	}
+	assert.InDelta(t, expected, probs[0], epsilon, "Expected |0⟩ probability to be %v", expected)
+	assert.InDelta(t, expected, probs[1], epsilon, "Expected |1⟩ probability to be %v", expected)
 }
 
 func TestSimulatorCNOT(t *testing.T) {
@@ -70,13 +60,9 @@ func TestSimulatorCNOT(t *testing.T) {
 	probs := result.Probabilities()
 
 	// Should be in state |11⟩ (binary 3)
-	if math.Abs(probs[3]-1.0) > epsilon {
-		t.Errorf("Expected |11⟩ probability to be 1, got %v", probs[3])
-	}
+	assert.InDelta(t, 1.0, probs[3], epsilon, "Expected |11⟩ probability to be 1")
 	for i := 0; i < 3; i++ {
-		if math.Abs(probs[i]) > epsilon {
-			t.Errorf("Expected state %d probability to be 0, got %v", i, probs[i])
-		}
+		assert.InDelta(t, 0.0, probs[i], epsilon, "Expected state %d probability to be 0", i)
 	}
 }
 
@@ -95,31 +81,19 @@ func TestBellState(t *testing.T) {
 	// Bell state should have 50% probability of |00⟩ and 50% of |11⟩
 	expected := 0.5
 
-	if math.Abs(probs[0]-expected) > epsilon {
-		t.Errorf("Expected |00⟩ probability to be %v, got %v", expected, probs[0])
-	}
-	if math.Abs(probs[1]) > epsilon {
-		t.Errorf("Expected |01⟩ probability to be 0, got %v", probs[1])
-	}
-	if math.Abs(probs[2]) > epsilon {
-		t.Errorf("Expected |10⟩ probability to be 0, got %v", probs[2])
-	}
-	if math.Abs(probs[3]-expected) > epsilon {
-		t.Errorf("Expected |11⟩ probability to be %v, got %v", expected, probs[3])
-	}
+	assert.InDelta(t, expected, probs[0], epsilon, "Expected |00⟩ probability to be %v", expected)
+	assert.InDelta(t, 0.0, probs[1], epsilon, "Expected |01⟩ probability to be 0")
+	assert.InDelta(t, 0.0, probs[2], epsilon, "Expected |10⟩ probability to be 0")
+	assert.InDelta(t, expected, probs[3], epsilon, "Expected |11⟩ probability to be %v", expected)
 
 	// Verify the amplitudes directly
 	state := result.StateVector
 	expectedAmp := complex(1/math.Sqrt2, 0)
 
-	if math.Abs(real(state[0])-real(expectedAmp)) > epsilon ||
-		math.Abs(imag(state[0])-imag(expectedAmp)) > epsilon {
-		t.Errorf("Expected amplitude for |00⟩ to be %v, got %v", expectedAmp, state[0])
-	}
-	if math.Abs(real(state[3])-real(expectedAmp)) > epsilon ||
-		math.Abs(imag(state[3])-imag(expectedAmp)) > epsilon {
-		t.Errorf("Expected amplitude for |11⟩ to be %v, got %v", expectedAmp, state[3])
-	}
+	assert.InDelta(t, real(expectedAmp), real(state[0]), epsilon, "Expected amplitude for |00⟩")
+	assert.InDelta(t, imag(expectedAmp), imag(state[0]), epsilon, "Expected amplitude for |00⟩")
+	assert.InDelta(t, real(expectedAmp), real(state[3]), epsilon, "Expected amplitude for |11⟩")
+	assert.InDelta(t, imag(expectedAmp), imag(state[3]), epsilon, "Expected amplitude for |11⟩")
 }
 
 func TestThreeQubitGHZState(t *testing.T) {
@@ -137,18 +111,12 @@ func TestThreeQubitGHZState(t *testing.T) {
 	// Should have 50% probability of |000⟩ and 50% of |111⟩
 	expected := 0.5
 
-	if math.Abs(probs[0]-expected) > epsilon {
-		t.Errorf("Expected |000⟩ probability to be %v, got %v", expected, probs[0])
-	}
-	if math.Abs(probs[7]-expected) > epsilon {
-		t.Errorf("Expected |111⟩ probability to be %v, got %v", expected, probs[7])
-	}
+	assert.InDelta(t, expected, probs[0], epsilon, "Expected |000⟩ probability to be %v", expected)
+	assert.InDelta(t, expected, probs[7], epsilon, "Expected |111⟩ probability to be %v", expected)
 
 	// All other states should have 0 probability
 	for i := 1; i < 7; i++ {
-		if math.Abs(probs[i]) > epsilon {
-			t.Errorf("Expected state %d probability to be 0, got %v", i, probs[i])
-		}
+		assert.InDelta(t, 0.0, probs[i], epsilon, "Expected state %d probability to be 0", i)
 	}
 }
 
@@ -164,12 +132,10 @@ func TestSWAPGate(t *testing.T) {
 
 	// After X(0): |01⟩ (qubit 0 = 1, qubit 1 = 0) = state 1
 	// After SWAP(0,1): |10⟩ (qubit 0 = 0, qubit 1 = 1) = state 2
-	if math.Abs(probs[2]-1.0) > epsilon {
-		t.Errorf("Expected |10⟩ probability to be 1, got %v", probs[2])
-	}
+	assert.InDelta(t, 1.0, probs[2], epsilon, "Expected |10⟩ probability to be 1")
 	for i := 0; i < 4; i++ {
-		if i != 2 && math.Abs(probs[i]) > epsilon {
-			t.Errorf("Expected state %d probability to be 0, got %v", i, probs[i])
+		if i != 2 {
+			assert.InDelta(t, 0.0, probs[i], epsilon, "Expected state %d probability to be 0", i)
 		}
 	}
 }
@@ -189,9 +155,7 @@ func TestCZGate(t *testing.T) {
 	// because CZ only adds a phase to |11⟩
 	expected := 0.25
 	for i := 0; i < 4; i++ {
-		if math.Abs(probs[i]-expected) > epsilon {
-			t.Errorf("Expected state %d probability to be %v, got %v", i, expected, probs[i])
-		}
+		assert.InDelta(t, expected, probs[i], epsilon, "Expected state %d probability to be %v", i, expected)
 	}
 }
 
@@ -205,9 +169,7 @@ func TestRotationGates(t *testing.T) {
 	probs := result.Probabilities()
 
 	// Rx(π)|0⟩ = -i|1⟩, so we should measure |1⟩ with probability 1
-	if math.Abs(probs[1]-1.0) > epsilon {
-		t.Errorf("Expected |1⟩ probability to be 1 after Rx(π), got %v", probs[1])
-	}
+	assert.InDelta(t, 1.0, probs[1], epsilon, "Expected |1⟩ probability to be 1 after Rx(π)")
 }
 
 func TestNormalize(t *testing.T) {
@@ -223,9 +185,7 @@ func TestNormalize(t *testing.T) {
 		norm += real(amp)*real(amp) + imag(amp)*imag(amp)
 	}
 
-	if math.Abs(norm-1.0) > epsilon {
-		t.Errorf("Expected state to be normalized (norm=1), got norm=%v", norm)
-	}
+	assert.InDelta(t, 1.0, norm, epsilon, "Expected state to be normalized (norm=1)")
 }
 
 func TestLargerCircuit(t *testing.T) {
@@ -241,9 +201,7 @@ func TestLargerCircuit(t *testing.T) {
 	// All 32 states should have equal probability
 	expected := 1.0 / 32.0
 	for i := 0; i < 32; i++ {
-		if math.Abs(probs[i]-expected) > epsilon {
-			t.Errorf("Expected state %d probability to be %v, got %v", i, expected, probs[i])
-		}
+		assert.InDelta(t, expected, probs[i], epsilon, "Expected state %d probability to be %v", i, expected)
 	}
 }
 
@@ -259,22 +217,14 @@ func TestGetStateAndAmplitude(t *testing.T) {
 	amp3 := result.Amplitude(3)
 
 	expectedAmp := 1 / math.Sqrt2
-	if math.Abs(real(amp0)-expectedAmp) > epsilon {
-		t.Errorf("Expected amplitude for |00⟩ to be %v, got %v", expectedAmp, real(amp0))
-	}
-	if math.Abs(real(amp3)-expectedAmp) > epsilon {
-		t.Errorf("Expected amplitude for |11⟩ to be %v, got %v", expectedAmp, real(amp3))
-	}
+	assert.InDelta(t, expectedAmp, real(amp0), epsilon, "Expected amplitude for |00⟩")
+	assert.InDelta(t, expectedAmp, real(amp3), epsilon, "Expected amplitude for |11⟩")
 
 	// Test out of bounds
 	amp := result.Amplitude(-1)
-	if amp != 0 {
-		t.Error("Expected 0 for out of bounds amplitude")
-	}
+	assert.Equal(t, complex128(0), amp, "Expected 0 for out of bounds amplitude")
 	amp = result.Amplitude(100)
-	if amp != 0 {
-		t.Error("Expected 0 for out of bounds amplitude")
-	}
+	assert.Equal(t, complex128(0), amp, "Expected 0 for out of bounds amplitude")
 }
 
 // BenchmarkBellState benchmarks Bell state creation

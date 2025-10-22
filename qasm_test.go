@@ -4,6 +4,8 @@ import (
 	"math"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
 )
 
 func TestToQasm_SingleQubitGates(t *testing.T) {
@@ -25,9 +27,7 @@ func TestToQasm_SingleQubitGates(t *testing.T) {
 	}
 
 	for _, exp := range expected {
-		if !strings.Contains(qasm, exp) {
-			t.Errorf("Expected QASM to contain '%s', but it didn't.\nGot:\n%s", exp, qasm)
-		}
+		assert.Contains(t, qasm, exp, "Expected QASM to contain '%s'", exp)
 	}
 }
 
@@ -37,19 +37,10 @@ func TestToQasm_RotationGates(t *testing.T) {
 
 	qasm := c.ToQasm()
 
-	if !strings.Contains(qasm, "rx(") {
-		t.Error("Expected rx gate in QASM")
-	}
-	if !strings.Contains(qasm, "ry(") {
-		t.Error("Expected ry gate in QASM")
-	}
-	if !strings.Contains(qasm, "rz(") {
-		t.Error("Expected rz gate in QASM")
-	}
-	// Phase gate should be exported as u1
-	if !strings.Contains(qasm, "u1(") {
-		t.Error("Expected u1 gate (Phase) in QASM")
-	}
+	assert.Contains(t, qasm, "rx(", "Expected rx gate in QASM")
+	assert.Contains(t, qasm, "ry(", "Expected ry gate in QASM")
+	assert.Contains(t, qasm, "rz(", "Expected rz gate in QASM")
+	assert.Contains(t, qasm, "u1(", "Expected u1 gate (Phase) in QASM")
 }
 
 func TestToQasm_TwoQubitGates(t *testing.T) {
@@ -66,9 +57,7 @@ func TestToQasm_TwoQubitGates(t *testing.T) {
 	}
 
 	for _, exp := range expected {
-		if !strings.Contains(qasm, exp) {
-			t.Errorf("Expected QASM to contain '%s', but it didn't.\nGot:\n%s", exp, qasm)
-		}
+		assert.Contains(t, qasm, exp, "Expected QASM to contain '%s'", exp)
 	}
 }
 
@@ -78,16 +67,9 @@ func TestToQasm_Measurements(t *testing.T) {
 
 	qasm := c.ToQasm()
 
-	if !strings.Contains(qasm, "creg c[2];") {
-		t.Error("Expected classical register declaration for 2 measurements")
-	}
-
-	if !strings.Contains(qasm, "measure q[0] -> c[0];") {
-		t.Error("Expected first measurement: measure q[0] -> c[0];")
-	}
-	if !strings.Contains(qasm, "measure q[1] -> c[1];") {
-		t.Error("Expected second measurement: measure q[1] -> c[1];")
-	}
+	assert.Contains(t, qasm, "creg c[2];", "Expected classical register declaration for 2 measurements")
+	assert.Contains(t, qasm, "measure q[0] -> c[0];", "Expected first measurement")
+	assert.Contains(t, qasm, "measure q[1] -> c[1];", "Expected second measurement")
 }
 
 func TestToQasm_NoMeasurements(t *testing.T) {
@@ -96,9 +78,7 @@ func TestToQasm_NoMeasurements(t *testing.T) {
 
 	qasm := c.ToQasm()
 
-	if strings.Contains(qasm, "creg") {
-		t.Error("Should not have classical register when there are no measurements")
-	}
+	assert.NotContains(t, qasm, "creg", "Should not have classical register when there are no measurements")
 }
 
 func TestToQasm_BellState(t *testing.T) {
@@ -116,9 +96,7 @@ h q[0];
 cx q[0],q[1];
 `
 
-	if qasm != expected {
-		t.Errorf("Bell state QASM mismatch.\nExpected:\n%s\nGot:\n%s", expected, qasm)
-	}
+	assert.Equal(t, expected, qasm, "Bell state QASM mismatch")
 }
 
 func TestToQasm_CRzDecomposition(t *testing.T) {
@@ -133,20 +111,14 @@ func TestToQasm_CRzDecomposition(t *testing.T) {
 	}
 
 	for _, exp := range expectedSubstrings {
-		if !strings.Contains(qasm, exp) {
-			t.Errorf("Expected CRz decomposition to contain '%s', but it didn't.\nGot:\n%s", exp, qasm)
-		}
+		assert.Contains(t, qasm, exp, "Expected CRz decomposition to contain '%s'", exp)
 	}
 
 	rzCount := strings.Count(qasm, "rz(")
 	cxCount := strings.Count(qasm, "cx q[0],q[1];")
 
-	if rzCount != 2 {
-		t.Errorf("Expected 2 rz gates in CRz decomposition, got %d", rzCount)
-	}
-	if cxCount != 2 {
-		t.Errorf("Expected 2 cx gates in CRz decomposition, got %d", cxCount)
-	}
+	assert.Equal(t, 2, rzCount, "Expected 2 rz gates in CRz decomposition")
+	assert.Equal(t, 2, cxCount, "Expected 2 cx gates in CRz decomposition")
 }
 
 func TestToQasm_MCZ_TwoQubits(t *testing.T) {
@@ -155,22 +127,15 @@ func TestToQasm_MCZ_TwoQubits(t *testing.T) {
 
 	qasm := c.ToQasm()
 
-	if !strings.Contains(qasm, "cz q[0],q[1];") {
-		t.Error("Expected MCZ with 2 qubits to be exported as cz")
-	}
+	assert.Contains(t, qasm, "cz q[0],q[1];", "Expected MCZ with 2 qubits to be exported as cz")
 }
 
 func TestToQasm_MCZ_MoreThanTwoQubits_Panics(t *testing.T) {
-	defer func() {
-		if r := recover(); r == nil {
-			t.Error("Expected panic for MCZ with more than 2 qubits")
-		}
-	}()
-
-	c := NewCircuit(3)
-	c.MCZ(0, 1, 2)
-
-	_ = c.ToQasm()
+	assert.Panics(t, func() {
+		c := NewCircuit(3)
+		c.MCZ(0, 1, 2)
+		_ = c.ToQasm()
+	}, "Expected panic for MCZ with more than 2 qubits")
 }
 
 func TestToQasm_MultipleQubits(t *testing.T) {
@@ -179,15 +144,10 @@ func TestToQasm_MultipleQubits(t *testing.T) {
 
 	qasm := c.ToQasm()
 
-	if !strings.Contains(qasm, "qreg q[5];") {
-		t.Error("Expected quantum register with 5 qubits")
-	}
+	assert.Contains(t, qasm, "qreg q[5];", "Expected quantum register with 5 qubits")
 
-	// Count Hadamard gates
 	hCount := strings.Count(qasm, "h q[")
-	if hCount != 5 {
-		t.Errorf("Expected 5 Hadamard gates, got %d", hCount)
-	}
+	assert.Equal(t, 5, hCount, "Expected 5 Hadamard gates")
 }
 
 func TestToQasm_ComplexCircuit(t *testing.T) {
@@ -204,22 +164,13 @@ func TestToQasm_ComplexCircuit(t *testing.T) {
 
 	qasm := c.ToQasm()
 
-	// Verify structure
-	if !strings.Contains(qasm, "OPENQASM 2.0;") {
-		t.Error("Missing QASM version header")
-	}
-	if !strings.Contains(qasm, "qreg q[3];") {
-		t.Error("Missing quantum register")
-	}
-	if !strings.Contains(qasm, "creg c[3];") {
-		t.Error("Missing classical register")
-	}
+	assert.Contains(t, qasm, "OPENQASM 2.0;", "Missing QASM version header")
+	assert.Contains(t, qasm, "qreg q[3];", "Missing quantum register")
+	assert.Contains(t, qasm, "creg c[3];", "Missing classical register")
 
 	gates := []string{"h q[0];", "cx q[0],q[1];", "cx q[1],q[2];", "rx(", "ry(", "cz q[0],q[2];"}
 	for _, gate := range gates {
-		if !strings.Contains(qasm, gate) {
-			t.Errorf("Missing gate '%s' in QASM output", gate)
-		}
+		assert.Contains(t, qasm, gate, "Missing gate '%s' in QASM output", gate)
 	}
 
 	measurements := []string{
@@ -228,9 +179,7 @@ func TestToQasm_ComplexCircuit(t *testing.T) {
 		"measure q[2] -> c[2];",
 	}
 	for _, meas := range measurements {
-		if !strings.Contains(qasm, meas) {
-			t.Errorf("Missing measurement '%s' in QASM output", meas)
-		}
+		assert.Contains(t, qasm, meas, "Missing measurement '%s' in QASM output", meas)
 	}
 }
 
@@ -264,9 +213,7 @@ func TestCountMeasurements(t *testing.T) {
 			c := NewCircuit(2)
 			tt.setup(c)
 			count := c.countMeasurements()
-			if count != tt.expected {
-				t.Errorf("countMeasurements() = %d, want %d", count, tt.expected)
-			}
+			assert.Equal(t, tt.expected, count, "countMeasurements() mismatch")
 		})
 	}
 }

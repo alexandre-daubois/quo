@@ -4,6 +4,8 @@ import (
 	"math"
 	"math/cmplx"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
 )
 
 const epsilon = 1e-10
@@ -75,73 +77,49 @@ func isUnitary4x4(matrix []complex128) bool {
 }
 
 func TestHadamardUnitary(t *testing.T) {
-	if !isUnitary2x2(matrixH) {
-		t.Error("Hadamard matrix is not unitary")
-	}
+	assert.True(t, isUnitary2x2(matrixH), "Hadamard matrix is not unitary")
 }
 
 func TestPauliXUnitary(t *testing.T) {
-	if !isUnitary2x2(matrixX) {
-		t.Error("Pauli-X matrix is not unitary")
-	}
+	assert.True(t, isUnitary2x2(matrixX), "Pauli-X matrix is not unitary")
 }
 
 func TestPauliYUnitary(t *testing.T) {
-	if !isUnitary2x2(matrixY) {
-		t.Error("Pauli-Y matrix is not unitary")
-	}
+	assert.True(t, isUnitary2x2(matrixY), "Pauli-Y matrix is not unitary")
 }
 
 func TestPauliZUnitary(t *testing.T) {
-	if !isUnitary2x2(matrixZ) {
-		t.Error("Pauli-Z matrix is not unitary")
-	}
+	assert.True(t, isUnitary2x2(matrixZ), "Pauli-Z matrix is not unitary")
 }
 
 func TestSGateUnitary(t *testing.T) {
-	if !isUnitary2x2(matrixS) {
-		t.Error("S gate matrix is not unitary")
-	}
+	assert.True(t, isUnitary2x2(matrixS), "S gate matrix is not unitary")
 }
 
 func TestTGateUnitary(t *testing.T) {
-	if !isUnitary2x2(matrixT) {
-		t.Error("T gate matrix is not unitary")
-	}
+	assert.True(t, isUnitary2x2(matrixT), "T gate matrix is not unitary")
 }
 
 func TestRotationGatesUnitary(t *testing.T) {
 	angles := []float64{0, math.Pi / 4, math.Pi / 2, math.Pi, 2 * math.Pi}
 
 	for _, theta := range angles {
-		if !isUnitary2x2(matrixRx(theta)) {
-			t.Errorf("Rx(%v) is not unitary", theta)
-		}
-		if !isUnitary2x2(matrixRy(theta)) {
-			t.Errorf("Ry(%v) is not unitary", theta)
-		}
-		if !isUnitary2x2(matrixRz(theta)) {
-			t.Errorf("Rz(%v) is not unitary", theta)
-		}
+		assert.True(t, isUnitary2x2(matrixRx(theta)), "Rx(%v) is not unitary", theta)
+		assert.True(t, isUnitary2x2(matrixRy(theta)), "Ry(%v) is not unitary", theta)
+		assert.True(t, isUnitary2x2(matrixRz(theta)), "Rz(%v) is not unitary", theta)
 	}
 }
 
 func TestCNOTUnitary(t *testing.T) {
-	if !isUnitary4x4(matrixCX) {
-		t.Error("CNOT matrix is not unitary")
-	}
+	assert.True(t, isUnitary4x4(matrixCX), "CNOT matrix is not unitary")
 }
 
 func TestCZUnitary(t *testing.T) {
-	if !isUnitary4x4(matrixCZ) {
-		t.Error("CZ matrix is not unitary")
-	}
+	assert.True(t, isUnitary4x4(matrixCZ), "CZ matrix is not unitary")
 }
 
 func TestSWAPUnitary(t *testing.T) {
-	if !isUnitary4x4(matrixSWAP) {
-		t.Error("SWAP matrix is not unitary")
-	}
+	assert.True(t, isUnitary4x4(matrixSWAP), "SWAP matrix is not unitary")
 }
 
 // Test that Pauli-X is indeed a NOT gate
@@ -154,12 +132,8 @@ func TestPauliXFlipsState(t *testing.T) {
 
 	// After X on |0⟩, we should have |1⟩
 	probs := result.Probabilities()
-	if math.Abs(probs[0]) > epsilon {
-		t.Errorf("Expected |0⟩ probability to be 0, got %v", probs[0])
-	}
-	if math.Abs(probs[1]-1.0) > epsilon {
-		t.Errorf("Expected |1⟩ probability to be 1, got %v", probs[1])
-	}
+	assert.InDelta(t, 0.0, probs[0], epsilon, "Expected |0⟩ probability to be 0")
+	assert.InDelta(t, 1.0, probs[1], epsilon, "Expected |1⟩ probability to be 1")
 }
 
 // Test Hadamard creates superposition
@@ -173,12 +147,8 @@ func TestHadamardSuperposition(t *testing.T) {
 	// After H on |0⟩, we should have equal superposition
 	probs := result.Probabilities()
 	expected := 0.5
-	if math.Abs(probs[0]-expected) > epsilon {
-		t.Errorf("Expected |0⟩ probability to be %v, got %v", expected, probs[0])
-	}
-	if math.Abs(probs[1]-expected) > epsilon {
-		t.Errorf("Expected |1⟩ probability to be %v, got %v", expected, probs[1])
-	}
+	assert.InDelta(t, expected, probs[0], epsilon, "Expected |0⟩ probability to be %v", expected)
+	assert.InDelta(t, expected, probs[1], epsilon, "Expected |1⟩ probability to be %v", expected)
 }
 
 // Test that H·H = I (applying Hadamard twice returns to original state)
@@ -191,10 +161,6 @@ func TestHadamardInvolution(t *testing.T) {
 
 	// After H·H on |0⟩, we should be back to |0⟩
 	probs := result.Probabilities()
-	if math.Abs(probs[0]-1.0) > epsilon {
-		t.Errorf("Expected |0⟩ probability to be 1, got %v", probs[0])
-	}
-	if math.Abs(probs[1]) > epsilon {
-		t.Errorf("Expected |1⟩ probability to be 0, got %v", probs[1])
-	}
+	assert.InDelta(t, 1.0, probs[0], epsilon, "Expected |0⟩ probability to be 1")
+	assert.InDelta(t, 0.0, probs[1], epsilon, "Expected |1⟩ probability to be 0")
 }
