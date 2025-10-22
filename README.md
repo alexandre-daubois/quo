@@ -1,237 +1,269 @@
-# qo - Quantum Computing Simulator in Go
+# quo - Quantum Computing in Go
 
-**qo** is a pure Go quantum circuit simulator that allows you to define, manipulate, and simulate quantum circuits with up to 25 qubits.
+A pure Go quantum circuit simulator with OpenQASM export. Simple, fast, and easy to use.
+
+```go
+c := quo.NewCircuit(2)
+c.H(0).CX(0, 1)
+
+sim := quo.NewSimulator(c)
+result := sim.Run()
+result.PrettyPrintProbabilities()
+```
 
 ## Features
 
-- **Pure Go**: No external dependencies, works anywhere Go works
-- **Up to 25 qubits**: State vector simulation with efficient memory usage
-- **Fluent API**: Chain gate operations for readable circuit construction
-- **Standard gates**: All common single and two-qubit gates
-- **Fast simulation**: Optimized state vector operations
-- **Well tested**: Comprehensive test coverage with quantum correctness verification
+- **Pure Go** - No dependencies, works everywhere
+- **Simple API** - Chain gates, run simulations, get results
+- **OpenQASM Export** - Export circuits to OpenQASM 2.0 format
+- **Fast** - Up to 25 qubits with optimized state vector simulation
 
 ## Installation
 
 ```bash
-go get github.com/yourusername/qo
+go get github.com/alexandre-daubois/quo
 ```
 
-## Quick Start
+## Quick Examples
+
+### Bell State (Quantum Entanglement)
 
 ```go
 package main
 
-import (
-    "fmt"
-    "github.com/yourusername/qo"
-)
+import "quo"
 
 func main() {
-    // Create a 2-qubit circuit
-    c := qo.NewCircuit(2)
+    c := quo.NewCircuit(2)
+    c.H(0).CX(0, 1)
 
-    // Build a Bell state (maximally entangled state)
-    c.H(0)      // Hadamard on qubit 0
-    c.CX(0, 1)  // CNOT with control=0, target=1
-
-    // Simulate the circuit
-    sim := qo.NewSimulator(c)
+    sim := quo.NewSimulator(c)
     result := sim.Run()
-
-    // Get probabilities
-    probs := result.Probabilities()
-    fmt.Printf("Probability of |00⟩: %.2f\n", probs[0])
-    fmt.Printf("Probability of |11⟩: %.2f\n", probs[3])
+    result.PrettyPrintProbabilities()
 }
 ```
 
-Output:
+**Output:**
 ```
-Probability of |00⟩: 0.50
-Probability of |11⟩: 0.50
+Quantum State:
+==================================================
+  |00⟩  Probability:  50.00%  Amplitude: +0.7071+0.0000i
+  |11⟩  Probability:  50.00%  Amplitude: +0.7071+0.0000i
+==================================================
 ```
 
-## Supported Quantum Gates
+### Superposition with Rotation
+
+```go
+c := quo.NewCircuit(1)
+c.H(0).Ry(0, -math.Pi/6)
+
+sim := quo.NewSimulator(c)
+result := sim.Run()
+
+probs := result.Probabilities()
+fmt.Printf("|0⟩: %.1f%%\n", probs[0]*100)  // 75.0%
+fmt.Printf("|1⟩: %.1f%%\n", probs[1]*100)  // 25.0%
+```
+
+### Export to OpenQASM
+
+```go
+c := quo.NewCircuit(2)
+c.H(0).CX(0, 1).Measure(0).Measure(1)
+
+qasm := c.ToQasm()
+fmt.Println(qasm)
+```
+
+**Output:**
+```qasm
+OPENQASM 2.0;
+include "qelib1.inc";
+
+qreg q[2];
+creg c[2];
+
+h q[0];
+cx q[0],q[1];
+measure q[0] -> c[0];
+measure q[1] -> c[1];
+```
+
+Use the exported QASM with IBM Quantum, Qiskit, or other quantum platforms!
+
+## Available Gates
 
 ### Single-Qubit Gates
 
-| Gate    | Description              | Usage                |
-|---------|--------------------------|----------------------|
-| `H`     | Hadamard (superposition) | `c.H(0)`             |
-| `X`     | Pauli-X (NOT)            | `c.X(0)`             |
-| `Y`     | Pauli-Y                  | `c.Y(0)`             |
-| `Z`     | Pauli-Z                  | `c.Z(0)`             |
-| `S`     | Phase gate               | `c.S(0)`             |
-| `T`     | T gate                   | `c.T(0)`             |
-| `Rx(θ)` | Rotation around X-axis   | `c.Rx(0, math.Pi/4)` |
-| `Ry(θ)` | Rotation around Y-axis   | `c.Ry(0, math.Pi/2)` |
-| `Rz(θ)` | Rotation around Z-axis   | `c.Rz(0, math.Pi)`   |
+```go
+c.H(0)              // Hadamard - superposition
+c.X(0)              // Pauli-X - bit flip (NOT)
+c.Y(0)              // Pauli-Y
+c.Z(0)              // Pauli-Z - phase flip
+c.S(0)              // S gate (phase)
+c.T(0)              // T gate (π/8)
+c.Rx(0, θ)          // Rotation around X
+c.Ry(0, θ)          // Rotation around Y
+c.Rz(0, θ)          // Rotation around Z
+c.Phase(0, θ)       // Phase gate
+```
 
 ### Two-Qubit Gates
 
-| Gate   | Description         | Usage          |
-|--------|---------------------|----------------|
-| `CX`   | Controlled-X (CNOT) | `c.CX(0, 1)`   |
-| `CZ`   | Controlled-Z        | `c.CZ(0, 1)`   |
-| `SWAP` | Swap two qubits     | `c.SWAP(0, 1)` |
+```go
+c.CX(0, 1)          // Controlled-X (CNOT)
+c.CZ(0, 1)          // Controlled-Z
+c.CRz(0, 1, θ)      // Controlled-Rz
+c.SWAP(0, 1)        // Swap qubits
+c.MCZ(0, 1, 2)      // Multi-controlled Z
+```
 
-## Examples
-
-### Creating Superposition
+### Measurement
 
 ```go
-c := qo.NewCircuit(1)
-c.H(0)  // Apply Hadamard
+c.Measure(0)        // Measure qubit (for QASM export)
+```
 
-sim := qo.NewSimulator(c)
+## More Examples
+
+### GHZ State (3-Qubit Entanglement)
+
+```go
+c := quo.NewCircuit(3)
+c.H(0).CX(0, 1).CX(0, 2)
+
+sim := quo.NewSimulator(c)
 result := sim.Run()
 
-// Equal superposition: 50% |0⟩, 50% |1⟩
+// Result: 50% |000⟩, 50% |111⟩
 probs := result.Probabilities()
-// probs[0] ≈ 0.5
-// probs[1] ≈ 0.5
+fmt.Printf("|000⟩: %.0f%%\n", probs[0]*100)  // 50%
+fmt.Printf("|111⟩: %.0f%%\n", probs[7]*100)  // 50%
 ```
 
-### GHZ State (3-qubit entanglement)
+### Quantum Phase Kickback
 
 ```go
-c := qo.NewCircuit(3)
-c.H(0)
-c.CX(0, 1)
-c.CX(0, 2)
+c := quo.NewCircuit(2)
+c.X(1)              // Target in |1⟩
+c.H(0).H(1)         // Hadamard on both
+c.CZ(0, 1)          // Controlled-Z
+c.H(0).H(1)         // Hadamard again
 
-sim := qo.NewSimulator(c)
+sim := quo.NewSimulator(c)
 result := sim.Run()
-
-// Result: 50% |000⟩ and 50% |111⟩
-```
-
-### Parametric Gates
-
-```go
-c := qo.NewCircuit(1)
-c.Rx(0, math.Pi/4)  // Rotate π/4 radians around X-axis
-c.Ry(0, math.Pi/2)  // Rotate π/2 radians around Y-axis
-
-sim := qo.NewSimulator(c)
-result := sim.Run()
-```
-
-### Accessing State Information
-
-```go
-c := qo.NewCircuit(2)
-c.H(0).CX(0, 1)
-
-sim := qo.NewSimulator(c)
-result := sim.Run()
-
-// Pretty print the quantum state with ket notation
 result.PrettyPrintProbabilities()
-// Output:
-// Quantum State:
-// ==================================================
-//   |00⟩  Probability:  50.00%  Amplitude: (+0.7071+0.0000i)
-//   |11⟩  Probability:  50.00%  Amplitude: (+0.7071+0.0000i)
-// ==================================================
+```
 
-// Get all probabilities
-probs := result.Probabilities()
+### Custom Rotations
+
+```go
+c := quo.NewCircuit(1)
+c.Rx(0, math.Pi/4)
+c.Ry(0, math.Pi/2)
+c.Rz(0, math.Pi)
+
+sim := quo.NewSimulator(c)
+result := sim.Run()
 
 // Get specific amplitude
-amp := result.Amplitude(0)  // Amplitude for |00⟩
-
-// Get full state vector
-stateVector := result.StateVector
+amp := result.Amplitude(1)
+fmt.Printf("Amplitude: %+.4f\n", amp)
 ```
 
 ## API Reference
 
-### Circuit Construction
+### Creating Circuits
 
 ```go
-// Create a new circuit with n qubits (1 ≤ n ≤ 25)
-c := qo.NewCircuit(n)
+// Create circuit with n qubits (1-25)
+c := quo.NewCircuit(n)
 
-// Chain gate operations (fluent API)
-c.H(0).CX(0, 1).X(2).Z(1)
+// Chain operations (fluent API)
+c.H(0).CX(0, 1).X(2).Measure(0)
 
-// Get circuit information
-gateCount := c.GateCount()
-depth := c.Depth()
+// Circuit info
+gates := c.GateCount()    // Number of gates
+depth := c.Depth()        // Circuit depth
 ```
 
-### Simulation
+### Running Simulations
 
 ```go
-// Create simulator
-sim := qo.NewSimulator(c)
-
-// Run simulation
+sim := quo.NewSimulator(c)
 result := sim.Run()
 
-// Access results
-probs := result.Probabilities()     // All basis state probabilities
-amp := result.Amplitude(i)          // Amplitude of state i
-stateVec := result.StateVector      // Full state vector
+probs := result.Probabilities()           // []float64
+amp := result.Amplitude(stateIndex)       // complex128
+state := result.StateVector               // []complex128
+
+result.PrettyPrintProbabilities()
+```
+
+### Exporting Circuits
+
+```go
+// Export to OpenQASM 2.0
+qasm := c.ToQasm()
+
+os.WriteFile("circuit.qasm", []byte(qasm), 0644)
+
+// Use with IBM Quantum, Qiskit, etc.
 ```
 
 ## Performance
 
-The simulator uses state vector simulation with the following complexity:
-- **Memory**: O(2^n) where n is the number of qubits
-- **Time per gate**: O(2^n) for single-qubit gates, O(2^n) for two-qubit gates
+State vector simulation complexity:
+- **Memory**: 2^n complex numbers (16 bytes each)
+- **Time**: O(2^n) per gate
 
-Approximate performance on modern hardware:
-- **1-10 qubits**: Instant (< 1ms)
-- **11-15 qubits**: Very fast (< 10ms)
-- **16-20 qubits**: Fast (< 100ms)
-- **21-25 qubits**: Slower (seconds), ~512 MB RAM for 25 qubits
-
-## Testing
-
-Run the test suite:
-
-```bash
-go test -v
-```
+| Qubits | Memory    | Speed        |
+|--------|-----------|--------------|
+| 10     | ~16 KB    | < 1ms        |
+| 15     | ~512 KB   | < 10ms       |
+| 20     | ~16 MB    | < 100ms      |
+| 25     | ~512 MB   | ~seconds     |
 
 Run benchmarks:
-
 ```bash
-go test -bench=.
+go test -bench=. -benchmem
+```
+
+## OpenQASM Support
+
+All standard gates are supported. Complex gates like `CRz` are automatically decomposed into native QASM gates.
+
+**Supported export features:**
+- All single and two-qubit gates
+- Parametric gates (Rx, Ry, Rz, Phase)
+- Measurements with classical registers
+- Automatic gate decomposition (CRz → rz + cx + rz + cx)
+
+**Example decomposition:**
+```go
+c.CRz(0, 1, math.Pi)  // In Go
+```
+Exports as:
+```qasm
+rz(1.570796) q[1];
+cx q[0],q[1];
+rz(-1.570796) q[1];
+cx q[0],q[1];
 ```
 
 ## Limitations
 
-- Maximum 25 qubits due to memory constraints (2^25 complex128 values ≈ 512 MB)
-- No noise models (ideal quantum simulation)
-- Sequential execution (no parallel/GPU acceleration in this version)
-- Circuits and simulators are not thread-safe
-
-## Roadmap
-
-Future versions may include:
-- **v1.1**: QASM export for IBM Quantum compatibility
-- **v1.2**: IBM Quantum Platform integration
-- **v2.0**: Parallel gate execution and SIMD optimizations
-- **v3.0**: Optional GPU acceleration
-
-## Contributing
-
-Contributions are welcome! Please feel free to submit issues or pull requests.
+- Maximum 25 qubits (memory constraint)
+- No noise models (ideal simulation only)
+- Sequential execution (no GPU support)
+- Not thread-safe
 
 ## License
 
-MIT License - see LICENSE file for details
+MIT License
 
 ## References
 
-- Nielsen & Chuang, "Quantum Computation and Quantum Information"
-- [IBM Quantum Documentation](https://quantum-computing.ibm.com/)
 - [OpenQASM Specification](https://github.com/Qiskit/openqasm)
-
-## Acknowledgments
-
-Built with inspiration from Qiskit, Cirq, and other quantum computing frameworks.
+- [IBM Quantum Documentation](https://quantum-computing.ibm.com/)
