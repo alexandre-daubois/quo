@@ -1,4 +1,4 @@
-package qo
+package quo
 
 // addGate adds a gate to the circuit.
 func (c *Circuit) addGate(gate Gate) {

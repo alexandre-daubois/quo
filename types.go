@@ -1,4 +1,4 @@
-package qo
+package quo
 
 import (
 	"fmt"
