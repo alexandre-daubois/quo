@@ -43,28 +43,16 @@ func NewBackend(config Config) (*Backend, error) {
 //	circuit.H(0).CX(0, 1).Measure(0).Measure(1)
 //	job, err := backend.Submit(circuit, "ibm_brisbane")
 func (b *Backend) Submit(circuit *quo.Circuit, backendName string) (quo.Job, error) {
-	// Validate circuit has measurements
 	if !hasMinimalMeasurements(circuit) {
 		return nil, fmt.Errorf("circuit must have at least one measurement gate for IBM Quantum execution")
 	}
 
-	// Transpile circuit locally to IBM native gates
-	// This works for free-tier accounts that don't have access to IBM's transpiler service
 	transpiledQasm := transpileCircuitLocal(circuit)
 
-	// Debug: print transpiled circuit
 	fmt.Println("\n=== Transpiled Circuit (IBM native gates) ===")
 	fmt.Println(transpiledQasm)
-	fmt.Println("=== End of Transpiled Circuit ===\n")
+	fmt.Println("=== End of Transpiled Circuit ===")
 
-	// Alternative: Use IBM's cloud transpiler service (requires premium access)
-	// transpiledQasm, err := b.client.transpileCircuit(qasmCode, backendName)
-	// if err != nil {
-	//     return nil, fmt.Errorf("failed to transpile circuit: %w", err)
-	// }
-
-	// Submit job using Sampler primitive with transpiled circuit
-	// "sampler" is the IBM Quantum primitive for sampling measurement outcomes
 	jobResp, err := b.client.submitJob("sampler", backendName, transpiledQasm)
 	if err != nil {
 		return nil, fmt.Errorf("failed to submit job: %w", err)
@@ -97,7 +85,6 @@ func (b *Backend) ListBackends() ([]quo.BackendInfo, error) {
 		return nil, fmt.Errorf("failed to list backends: %w", err)
 	}
 
-	// Convert to quo.BackendInfo format
 	result := make([]quo.BackendInfo, 0, len(backendList))
 	for _, be := range backendList {
 		info := quo.BackendInfo{
