@@ -15,8 +15,8 @@ func TestToQasm_SingleQubitGates(t *testing.T) {
 	qasm := c.ToQasm()
 
 	expected := []string{
-		"OPENQASM 2.0;",
-		"include \"qelib1.inc\";",
+		"OPENQASM 3;",
+		"include \"stdgates.inc\";",
 		"qreg q[1];",
 		"h q[0];",
 		"x q[0];",
@@ -40,7 +40,7 @@ func TestToQasm_RotationGates(t *testing.T) {
 	assert.Contains(t, qasm, "rx(", "Expected rx gate in QASM")
 	assert.Contains(t, qasm, "ry(", "Expected ry gate in QASM")
 	assert.Contains(t, qasm, "rz(", "Expected rz gate in QASM")
-	assert.Contains(t, qasm, "u1(", "Expected u1 gate (Phase) in QASM")
+	assert.Contains(t, qasm, "p(", "Expected p gate (Phase) in QASM")
 }
 
 func TestToQasm_TwoQubitGates(t *testing.T) {
@@ -68,8 +68,8 @@ func TestToQasm_Measurements(t *testing.T) {
 	qasm := c.ToQasm()
 
 	assert.Contains(t, qasm, "creg c[2];", "Expected classical register declaration for 2 measurements")
-	assert.Contains(t, qasm, "measure q[0] -> c[0];", "Expected first measurement")
-	assert.Contains(t, qasm, "measure q[1] -> c[1];", "Expected second measurement")
+	assert.Contains(t, qasm, "c[0] = measure q[0];", "Expected first measurement")
+	assert.Contains(t, qasm, "c[1] = measure q[1];", "Expected second measurement")
 }
 
 func TestToQasm_NoMeasurements(t *testing.T) {
@@ -87,8 +87,8 @@ func TestToQasm_BellState(t *testing.T) {
 
 	qasm := c.ToQasm()
 
-	expected := `OPENQASM 2.0;
-include "qelib1.inc";
+	expected := `OPENQASM 3;
+include "stdgates.inc";
 
 qreg q[2];
 
@@ -164,7 +164,7 @@ func TestToQasm_ComplexCircuit(t *testing.T) {
 
 	qasm := c.ToQasm()
 
-	assert.Contains(t, qasm, "OPENQASM 2.0;", "Missing QASM version header")
+	assert.Contains(t, qasm, "OPENQASM 3;", "Missing QASM version header")
 	assert.Contains(t, qasm, "qreg q[3];", "Missing quantum register")
 	assert.Contains(t, qasm, "creg c[3];", "Missing classical register")
 
@@ -174,9 +174,9 @@ func TestToQasm_ComplexCircuit(t *testing.T) {
 	}
 
 	measurements := []string{
-		"measure q[0] -> c[0];",
-		"measure q[1] -> c[1];",
-		"measure q[2] -> c[2];",
+		"c[0] = measure q[0];",
+		"c[1] = measure q[1];",
+		"c[2] = measure q[2];",
 	}
 	for _, meas := range measurements {
 		assert.Contains(t, qasm, meas, "Missing measurement '%s' in QASM output", meas)

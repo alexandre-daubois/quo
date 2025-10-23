@@ -22,7 +22,7 @@ type QASMData struct {
 	Gates            []QASMGate
 }
 
-// ToQasm converts the circuit to OpenQASM 2.0 format.
+// ToQasm converts the circuit to OpenQASM 3.0 format.
 func (c *Circuit) ToQasm() string {
 	data := QASMData{
 		QubitCount:       c.QubitCount,
@@ -67,7 +67,7 @@ func (c *Circuit) countMeasurements() int {
 func (c *Circuit) gateToQASM(gate Gate, mIdx *int) (string, error) {
 	switch gate.Type {
 	case GateMeasure:
-		r := fmt.Sprintf("measure q[%d] -> c[%d];", gate.Targets[0], *mIdx)
+		r := fmt.Sprintf("c[%d] = measure q[%d];", *mIdx, gate.Targets[0])
 		*mIdx++
 		return r, nil
 	case GateH:
@@ -89,7 +89,7 @@ func (c *Circuit) gateToQASM(gate Gate, mIdx *int) (string, error) {
 	case GateRz:
 		return fmt.Sprintf("rz(%f) q[%d];", gate.Params[0], gate.Targets[0]), nil
 	case GatePhase:
-		return fmt.Sprintf("u1(%f) q[%d];", gate.Params[0], gate.Targets[0]), nil
+		return fmt.Sprintf("p(%f) q[%d];", gate.Params[0], gate.Targets[0]), nil
 	case GateCX:
 		return fmt.Sprintf("cx q[%d],q[%d];", gate.Targets[0], gate.Targets[1]), nil
 	case GateCZ:

@@ -6,17 +6,19 @@ A pure Go quantum circuit simulator with OpenQASM export. Simple, fast, and easy
 c := quo.NewCircuit(2)
 c.H(0).CX(0, 1)
 
-sim := quo.NewSimulator(c)
-result := sim.Run()
+backend := quo.NewSimulatorBackend()
+job, _ := backend.Submit(c, "simulator")
+result, _ := job.Wait()
 result.PrettyPrintProbabilities()
 ```
 
 ## Features
 
 - **Pure Go** - No dependencies, works everywhere
-- **Simple API** - Chain gates, run simulations, get results
-- **OpenQASM Export** - Export circuits to OpenQASM 2.0 format
-- **Fast** - Up to 25 qubits with optimized state vector simulation
+- **Unified Backend API** - Local simulator and IBM Quantum use the same interface
+- **Simple API** - Chain gates, submit jobs, get results
+- **OpenQASM 3.0** - Export circuits to OpenQASM 3.0 format
+- **IBM Quantum Backend** - Execute circuits on real quantum hardware
 
 ## Installation
 
@@ -37,8 +39,9 @@ func main() {
     c := quo.NewCircuit(2)
     c.H(0).CX(0, 1)
 
-    sim := quo.NewSimulator(c)
-    result := sim.Run()
+    backend := quo.NewSimulatorBackend()
+    job, _ := backend.Submit(c, "simulator")
+    result, _ := job.Wait()
     result.PrettyPrintProbabilities()
 }
 ```
@@ -58,15 +61,37 @@ Quantum State:
 c := quo.NewCircuit(1)
 c.H(0).Ry(0, -math.Pi/6)
 
-sim := quo.NewSimulator(c)
-result := sim.Run()
+backend := quo.NewSimulatorBackend()
+job, _ := backend.Submit(c, "simulator")
+result, _ := job.Wait()
 
 probs := result.Probabilities()
 fmt.Printf("|0⟩: %.1f%%\n", probs[0]*100)  // 75.0%
 fmt.Printf("|1⟩: %.1f%%\n", probs[1]*100)  // 25.0%
 ```
 
-### Export to OpenQASM
+### Execute on IBM Quantum Platform
+
+```go
+import "qo/ibm"
+
+// Create IBM backend
+backend, _ := ibm.NewBackend(ibm.Config{
+    APIKey:     "your-ibm-api-key",
+    ServiceCRN: "crn:v1:...",
+    Region:     "us",
+})
+
+// Submit circuit to real quantum hardware
+c := quo.NewCircuit(2)
+c.H(0).CX(0, 1).Measure(0).Measure(1)
+
+job, _ := backend.Submit(c, "ibm_brisbane")
+result, _ := job.Wait()
+result.PrettyPrintProbabilities()
+```
+
+### Export to OpenQASM 3.0
 
 ```go
 c := quo.NewCircuit(2)
@@ -78,8 +103,8 @@ fmt.Println(qasm)
 
 **Output:**
 ```qasm
-OPENQASM 2.0;
-include "qelib1.inc";
+OPENQASM 3.0;
+include "stdgates.inc";
 
 qreg q[2];
 creg c[2];
@@ -125,65 +150,15 @@ c.MCZ(0, 1, 2)      // Multi-controlled Z
 c.Measure(0)        // Measure qubit (for QASM export)
 ```
 
-## More Examples
-
-### GHZ State (3-Qubit Entanglement)
-
-```go
-c := quo.NewCircuit(3)
-c.H(0).CX(0, 1).CX(0, 2)
-
-sim := quo.NewSimulator(c)
-result := sim.Run()
-
-// Result: 50% |000⟩, 50% |111⟩
-probs := result.Probabilities()
-fmt.Printf("|000⟩: %.0f%%\n", probs[0]*100)  // 50%
-fmt.Printf("|111⟩: %.0f%%\n", probs[7]*100)  // 50%
-```
-
-### Quantum Phase Kickback
-
-```go
-c := quo.NewCircuit(2)
-c.X(1)              // Target in |1⟩
-c.H(0).H(1)         // Hadamard on both
-c.CZ(0, 1)          // Controlled-Z
-c.H(0).H(1)         // Hadamard again
-
-sim := quo.NewSimulator(c)
-result := sim.Run()
-result.PrettyPrintProbabilities()
-```
-
-### Custom Rotations
-
-```go
-c := quo.NewCircuit(1)
-c.Rx(0, math.Pi/4)
-c.Ry(0, math.Pi/2)
-c.Rz(0, math.Pi)
-
-sim := quo.NewSimulator(c)
-result := sim.Run()
-
-// Get specific amplitude
-amp := result.Amplitude(1)
-fmt.Printf("Amplitude: %+.4f\n", amp)
-```
-
 ## API Reference
 
 ### Creating Circuits
 
 ```go
-// Create circuit with n qubits (1-25)
 c := quo.NewCircuit(n)
 
-// Chain operations (fluent API)
 c.H(0).CX(0, 1).X(2).Measure(0)
 
-// Circuit info
 gates := c.GateCount()    // Number of gates
 depth := c.Depth()        // Circuit depth
 ```
@@ -191,8 +166,9 @@ depth := c.Depth()        // Circuit depth
 ### Running Simulations
 
 ```go
-sim := quo.NewSimulator(c)
-result := sim.Run()
+backend := quo.NewSimulatorBackend()
+job, _ := backend.Submit(c, "simulator")
+result, _ := job.Wait()
 
 probs := result.Probabilities()           // []float64
 amp := result.Amplitude(stateIndex)       // complex128
@@ -204,7 +180,7 @@ result.PrettyPrintProbabilities()
 ### Exporting Circuits
 
 ```go
-// Export to OpenQASM 2.0
+// Export to OpenQASM 3.0
 qasm := c.ToQasm()
 
 os.WriteFile("circuit.qasm", []byte(qasm), 0644)
@@ -212,29 +188,37 @@ os.WriteFile("circuit.qasm", []byte(qasm), 0644)
 // Use with IBM Quantum, Qiskit, etc.
 ```
 
-## Performance
+### Using IBM Quantum Backend
 
-State vector simulation complexity:
-- **Memory**: 2^n complex numbers (16 bytes each)
-- **Time**: O(2^n) per gate
+```go
+// Create backend with credentials
+backend, err := ibm.NewBackend(ibm.Config{
+    APIKey:     os.Getenv("IBM_QUANTUM_API_KEY"),
+    ServiceCRN: os.Getenv("IBM_QUANTUM_SERVICE_CRN"),
+    Region:     "us", // or "eu-de"
+})
 
-| Qubits | Memory    | Speed        |
-|--------|-----------|--------------|
-| 10     | ~16 KB    | < 1ms        |
-| 15     | ~512 KB   | < 10ms       |
-| 20     | ~16 MB    | < 100ms      |
-| 25     | ~512 MB   | ~seconds     |
+// List available backends
+backends, _ := backend.ListBackends()
+for _, be := range backends {
+    fmt.Printf("%s: %d qubits, %s\n", be.Name, be.NumQubits, be.Status)
+}
 
-Run benchmarks:
-```bash
-go test -bench=. -benchmem
+// Submit and execute
+job, _ := backend.Submit(circuit, "ibm_brisbane")
+fmt.Printf("Job ID: %s\n", job.ID())
+
+// Wait for completion
+result, _ := job.Wait()
+result.PrettyPrintProbabilities()
 ```
 
-## OpenQASM Support
+## OpenQASM 3.0 Support
 
 All standard gates are supported. Complex gates like `CRz` are automatically decomposed into native QASM gates.
 
 **Supported export features:**
+- OpenQASM 3.0 format with `stdgates.inc`
 - All single and two-qubit gates
 - Parametric gates (Rx, Ry, Rz, Phase)
 - Measurements with classical registers
@@ -250,6 +234,34 @@ rz(1.570796) q[1];
 cx q[0],q[1];
 rz(-1.570796) q[1];
 cx q[0],q[1];
+```
+
+## IBM Quantum Platform Integration
+
+Execute circuits on real quantum hardware through IBM Quantum Platform.
+
+**Setup:**
+1. Get your IBM Quantum API credentials from [IBM Quantum](https://quantum.cloud.ibm.com/)
+2. Create an API key at [IBM Cloud IAM](https://cloud.ibm.com/iam/apikeys)
+3. Find your Service CRN in your IBM Quantum instance details
+
+**Features:**
+- Submit circuits to IBM quantum processors or simulators
+- Real-time job status tracking with automatic polling
+- Support for both US and EU regions
+- Automatic IAM token management and refresh
+- List available backends with qubit count and status
+
+**Example:**
+```go
+backend, _ := ibm.NewBackend(ibm.Config{
+    APIKey:     "your-api-key",
+    ServiceCRN: "crn:v1:bluemix:public:quantum-computing:...",
+    Region:     "us",
+})
+
+job, _ := backend.Submit(circuit, "ibm_brisbane")
+result, _ := job.Wait() // Blocks until completion
 ```
 
 ## Limitations

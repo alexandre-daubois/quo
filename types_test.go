@@ -33,65 +33,55 @@ func TestFormatKet(t *testing.T) {
 }
 
 func TestPrettyPrintProbabilities(t *testing.T) {
-	// Capture stdout
 	oldStdout := os.Stdout
 	r, w, _ := os.Pipe()
 	os.Stdout = w
 
-	// Create Bell state
 	c := NewCircuit(2)
 	c.H(0).CX(0, 1)
-	sim := NewSimulator(c)
-	result := sim.Run()
+	backend := NewSimulatorBackend()
+	job, _ := backend.Submit(c, "simulator")
+	result, _ := job.Wait()
 
-	// Call PrettyPrint
 	result.PrettyPrintProbabilities()
 
-	// Restore stdout
 	w.Close()
 	os.Stdout = oldStdout
 
-	// Read captured output
 	var buf bytes.Buffer
 	io.Copy(&buf, r)
 	output := buf.String()
 
-	// Verify output contains expected elements
 	assert.Contains(t, output, "Quantum State:", "Output should contain 'Quantum State:'")
 	assert.Contains(t, output, "|00⟩", "Output should contain '|00⟩'")
 	assert.Contains(t, output, "|11⟩", "Output should contain '|11⟩'")
 	assert.Contains(t, output, "50.00%", "Output should contain '50.00%'")
 	assert.Contains(t, output, "Amplitude:", "Output should contain 'Amplitude:'")
 
-	// Verify it does NOT contain |01⟩ or |10⟩ (zero probability)
 	assert.NotContains(t, output, "|01⟩", "Output should NOT contain '|01⟩' (zero probability)")
 	assert.NotContains(t, output, "|10⟩", "Output should NOT contain '|10⟩' (zero probability)")
 }
 
 func TestPrettyPrintSingleQubit(t *testing.T) {
-	// Capture stdout
 	oldStdout := os.Stdout
 	r, w, _ := os.Pipe()
 	os.Stdout = w
 
-	// Create simple X gate state
 	c := NewCircuit(1)
 	c.X(0)
-	sim := NewSimulator(c)
-	result := sim.Run()
+	backend := NewSimulatorBackend()
+	job, _ := backend.Submit(c, "simulator")
+	result, _ := job.Wait()
 
 	result.PrettyPrintProbabilities()
 
-	// Restore stdout
 	w.Close()
 	os.Stdout = oldStdout
 
-	// Read captured output
 	var buf bytes.Buffer
 	io.Copy(&buf, r)
 	output := buf.String()
 
-	// Should only show |1⟩ with 100%
 	assert.Contains(t, output, "|1⟩", "Output should contain '|1⟩'")
 	assert.Contains(t, output, "100.00%", "Output should contain '100.00%'")
 	assert.NotContains(t, output, "|0⟩", "Output should NOT contain '|0⟩' (zero probability)")
@@ -101,15 +91,14 @@ func TestProbabilitiesMethod(t *testing.T) {
 	c := NewCircuit(2)
 	c.H(0).CX(0, 1)
 
-	sim := NewSimulator(c)
-	result := sim.Run()
+	backend := NewSimulatorBackend()
+	job, _ := backend.Submit(c, "simulator")
+	result, _ := job.Wait()
 
 	probs := result.Probabilities()
 
-	// Check length
 	assert.Equal(t, 4, len(probs), "Expected 4 probabilities")
 
-	// Check Bell state probabilities
 	epsilon := 1e-10
 	assert.InDelta(t, 0.5, probs[0], epsilon, "Expected probs[0] ≈ 0.5")
 	assert.InDelta(t, 0.5, probs[3], epsilon, "Expected probs[3] ≈ 0.5")
@@ -121,10 +110,10 @@ func TestAmplitudeMethod(t *testing.T) {
 	c := NewCircuit(1)
 	c.H(0)
 
-	sim := NewSimulator(c)
-	result := sim.Run()
+	backend := NewSimulatorBackend()
+	job, _ := backend.Submit(c, "simulator")
+	result, _ := job.Wait()
 
-	// Check amplitude retrieval
 	amp0 := result.Amplitude(0)
 	amp1 := result.Amplitude(1)
 
@@ -134,7 +123,6 @@ func TestAmplitudeMethod(t *testing.T) {
 	assert.InDelta(t, expectedReal, real(amp0), epsilon, "Expected amplitude real part for |0⟩")
 	assert.InDelta(t, expectedReal, real(amp1), epsilon, "Expected amplitude real part for |1⟩")
 
-	// Test out of bounds
 	ampOutOfBounds := result.Amplitude(10)
 	assert.Equal(t, complex128(0), ampOutOfBounds, "Expected 0 for out of bounds amplitude")
 

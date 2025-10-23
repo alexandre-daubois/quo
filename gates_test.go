@@ -127,8 +127,9 @@ func TestPauliXFlipsState(t *testing.T) {
 	c := NewCircuit(1)
 	c.X(0)
 
-	sim := NewSimulator(c)
-	result := sim.Run()
+	backend := NewSimulatorBackend()
+	job, _ := backend.Submit(c, "simulator")
+	result, _ := job.Wait()
 
 	// After X on |0⟩, we should have |1⟩
 	probs := result.Probabilities()
@@ -141,8 +142,9 @@ func TestHadamardSuperposition(t *testing.T) {
 	c := NewCircuit(1)
 	c.H(0)
 
-	sim := NewSimulator(c)
-	result := sim.Run()
+	backend := NewSimulatorBackend()
+	job, _ := backend.Submit(c, "simulator")
+	result, _ := job.Wait()
 
 	// After H on |0⟩, we should have equal superposition
 	probs := result.Probabilities()
@@ -156,8 +158,9 @@ func TestHadamardInvolution(t *testing.T) {
 	c := NewCircuit(1)
 	c.H(0).H(0)
 
-	sim := NewSimulator(c)
-	result := sim.Run()
+	backend := NewSimulatorBackend()
+	job, _ := backend.Submit(c, "simulator")
+	result, _ := job.Wait()
 
 	// After H·H on |0⟩, we should be back to |0⟩
 	probs := result.Probabilities()

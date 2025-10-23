@@ -9,11 +9,15 @@ import (
 
 func TestSimulatorInitialState(t *testing.T) {
 	c := NewCircuit(2)
-	sim := NewSimulator(c)
+	backend := NewSimulatorBackend()
+	job, err := backend.Submit(c, "simulator")
+	assert.NoError(t, err)
 
-	probs := sim.GetProbabilities()
+	result, err := job.Wait()
+	assert.NoError(t, err)
 
-	// Initial state should be |00⟩
+	probs := result.Probabilities()
+
 	assert.InDelta(t, 1.0, probs[0], epsilon, "Expected |00⟩ probability to be 1")
 	for i := 1; i < len(probs); i++ {
 		assert.InDelta(t, 0.0, probs[i], epsilon, "Expected state %d probability to be 0", i)
@@ -24,12 +28,15 @@ func TestSimulatorSingleQubitX(t *testing.T) {
 	c := NewCircuit(1)
 	c.X(0)
 
-	sim := NewSimulator(c)
-	result := sim.Run()
+	backend := NewSimulatorBackend()
+	job, err := backend.Submit(c, "simulator")
+	assert.NoError(t, err)
+
+	result, err := job.Wait()
+	assert.NoError(t, err)
 
 	probs := result.Probabilities()
 
-	// After X on |0⟩, we should have |1⟩
 	assert.InDelta(t, 0.0, probs[0], epsilon, "Expected |0⟩ probability to be 0")
 	assert.InDelta(t, 1.0, probs[1], epsilon, "Expected |1⟩ probability to be 1")
 }
@@ -38,12 +45,15 @@ func TestSimulatorHadamard(t *testing.T) {
 	c := NewCircuit(1)
 	c.H(0)
 
-	sim := NewSimulator(c)
-	result := sim.Run()
+	backend := NewSimulatorBackend()
+	job, err := backend.Submit(c, "simulator")
+	assert.NoError(t, err)
+
+	result, err := job.Wait()
+	assert.NoError(t, err)
 
 	probs := result.Probabilities()
 
-	// After H on |0⟩, equal superposition
 	expected := 0.5
 	assert.InDelta(t, expected, probs[0], epsilon, "Expected |0⟩ probability to be %v", expected)
 	assert.InDelta(t, expected, probs[1], epsilon, "Expected |1⟩ probability to be %v", expected)
@@ -54,12 +64,15 @@ func TestSimulatorCNOT(t *testing.T) {
 	c.X(0)     // Set control to |1⟩
 	c.CX(0, 1) // CNOT: should flip target
 
-	sim := NewSimulator(c)
-	result := sim.Run()
+	backend := NewSimulatorBackend()
+	job, err := backend.Submit(c, "simulator")
+	assert.NoError(t, err)
+
+	result, err := job.Wait()
+	assert.NoError(t, err)
 
 	probs := result.Probabilities()
 
-	// Should be in state |11⟩ (binary 3)
 	assert.InDelta(t, 1.0, probs[3], epsilon, "Expected |11⟩ probability to be 1")
 	for i := 0; i < 3; i++ {
 		assert.InDelta(t, 0.0, probs[i], epsilon, "Expected state %d probability to be 0", i)
@@ -73,12 +86,15 @@ func TestBellState(t *testing.T) {
 	c.H(0)     // Create superposition on qubit 0
 	c.CX(0, 1) // Entangle qubit 1 with qubit 0
 
-	sim := NewSimulator(c)
-	result := sim.Run()
+	backend := NewSimulatorBackend()
+	job, err := backend.Submit(c, "simulator")
+	assert.NoError(t, err)
+
+	result, err := job.Wait()
+	assert.NoError(t, err)
 
 	probs := result.Probabilities()
 
-	// Bell state should have 50% probability of |00⟩ and 50% of |11⟩
 	expected := 0.5
 
 	assert.InDelta(t, expected, probs[0], epsilon, "Expected |00⟩ probability to be %v", expected)
@@ -86,7 +102,6 @@ func TestBellState(t *testing.T) {
 	assert.InDelta(t, 0.0, probs[2], epsilon, "Expected |10⟩ probability to be 0")
 	assert.InDelta(t, expected, probs[3], epsilon, "Expected |11⟩ probability to be %v", expected)
 
-	// Verify the amplitudes directly
 	state := result.StateVector
 	expectedAmp := complex(1/math.Sqrt2, 0)
 
@@ -103,18 +118,20 @@ func TestThreeQubitGHZState(t *testing.T) {
 	c.CX(0, 1)
 	c.CX(0, 2)
 
-	sim := NewSimulator(c)
-	result := sim.Run()
+	backend := NewSimulatorBackend()
+	job, err := backend.Submit(c, "simulator")
+	assert.NoError(t, err)
+
+	result, err := job.Wait()
+	assert.NoError(t, err)
 
 	probs := result.Probabilities()
 
-	// Should have 50% probability of |000⟩ and 50% of |111⟩
 	expected := 0.5
 
 	assert.InDelta(t, expected, probs[0], epsilon, "Expected |000⟩ probability to be %v", expected)
 	assert.InDelta(t, expected, probs[7], epsilon, "Expected |111⟩ probability to be %v", expected)
 
-	// All other states should have 0 probability
 	for i := 1; i < 7; i++ {
 		assert.InDelta(t, 0.0, probs[i], epsilon, "Expected state %d probability to be 0", i)
 	}
@@ -125,8 +142,12 @@ func TestSWAPGate(t *testing.T) {
 	c.X(0)       // Set qubit 0 to |1⟩, giving |01⟩ = state 1
 	c.SWAP(0, 1) // Swap qubits 0 and 1
 
-	sim := NewSimulator(c)
-	result := sim.Run()
+	backend := NewSimulatorBackend()
+	job, err := backend.Submit(c, "simulator")
+	assert.NoError(t, err)
+
+	result, err := job.Wait()
+	assert.NoError(t, err)
 
 	probs := result.Probabilities()
 
@@ -146,13 +167,15 @@ func TestCZGate(t *testing.T) {
 	c.H(1)
 	c.CZ(0, 1)
 
-	sim := NewSimulator(c)
-	result := sim.Run()
+	backend := NewSimulatorBackend()
+	job, err := backend.Submit(c, "simulator")
+	assert.NoError(t, err)
+
+	result, err := job.Wait()
+	assert.NoError(t, err)
 
 	probs := result.Probabilities()
 
-	// All states should have equal probability (0.25 each)
-	// because CZ only adds a phase to |11⟩
 	expected := 0.25
 	for i := 0; i < 4; i++ {
 		assert.InDelta(t, expected, probs[i], epsilon, "Expected state %d probability to be %v", i, expected)
@@ -164,11 +187,15 @@ func TestRotationGates(t *testing.T) {
 	c := NewCircuit(1)
 	c.Rx(0, math.Pi)
 
-	sim := NewSimulator(c)
-	result := sim.Run()
+	backend := NewSimulatorBackend()
+	job, err := backend.Submit(c, "simulator")
+	assert.NoError(t, err)
+
+	result, err := job.Wait()
+	assert.NoError(t, err)
+
 	probs := result.Probabilities()
 
-	// Rx(π)|0⟩ = -i|1⟩, so we should measure |1⟩ with probability 1
 	assert.InDelta(t, 1.0, probs[1], epsilon, "Expected |1⟩ probability to be 1 after Rx(π)")
 }
 
@@ -176,12 +203,15 @@ func TestNormalize(t *testing.T) {
 	c := NewCircuit(2)
 	c.H(0).H(1)
 
-	sim := NewSimulator(c)
-	sim.Run()
+	backend := NewSimulatorBackend()
+	job, err := backend.Submit(c, "simulator")
+	assert.NoError(t, err)
 
-	// Compute norm
+	result, err := job.Wait()
+	assert.NoError(t, err)
+
 	var norm float64
-	for _, amp := range sim.state {
+	for _, amp := range result.StateVector {
 		norm += real(amp)*real(amp) + imag(amp)*imag(amp)
 	}
 
@@ -189,16 +219,18 @@ func TestNormalize(t *testing.T) {
 }
 
 func TestLargerCircuit(t *testing.T) {
-	// Test with more qubits
 	c := NewCircuit(5)
 	c.H(0).H(1).H(2).H(3).H(4)
 
-	sim := NewSimulator(c)
-	result := sim.Run()
+	backend := NewSimulatorBackend()
+	job, err := backend.Submit(c, "simulator")
+	assert.NoError(t, err)
+
+	result, err := job.Wait()
+	assert.NoError(t, err)
 
 	probs := result.Probabilities()
 
-	// All 32 states should have equal probability
 	expected := 1.0 / 32.0
 	for i := 0; i < 32; i++ {
 		assert.InDelta(t, expected, probs[i], epsilon, "Expected state %d probability to be %v", i, expected)
@@ -209,10 +241,13 @@ func TestGetStateAndAmplitude(t *testing.T) {
 	c := NewCircuit(2)
 	c.H(0).CX(0, 1)
 
-	sim := NewSimulator(c)
-	result := sim.Run()
+	backend := NewSimulatorBackend()
+	job, err := backend.Submit(c, "simulator")
+	assert.NoError(t, err)
 
-	// Test Amplitude method
+	result, err := job.Wait()
+	assert.NoError(t, err)
+
 	amp0 := result.Amplitude(0)
 	amp3 := result.Amplitude(3)
 
@@ -220,11 +255,47 @@ func TestGetStateAndAmplitude(t *testing.T) {
 	assert.InDelta(t, expectedAmp, real(amp0), epsilon, "Expected amplitude for |00⟩")
 	assert.InDelta(t, expectedAmp, real(amp3), epsilon, "Expected amplitude for |11⟩")
 
-	// Test out of bounds
 	amp := result.Amplitude(-1)
 	assert.Equal(t, complex128(0), amp, "Expected 0 for out of bounds amplitude")
 	amp = result.Amplitude(100)
 	assert.Equal(t, complex128(0), amp, "Expected 0 for out of bounds amplitude")
+}
+
+func TestJobInterface(t *testing.T) {
+	c := NewCircuit(1)
+	c.H(0)
+
+	backend := NewSimulatorBackend()
+	job, err := backend.Submit(c, "simulator")
+	assert.NoError(t, err)
+	assert.NotNil(t, job)
+
+	assert.NotEmpty(t, job.ID())
+
+	status, err := job.Status()
+	assert.NoError(t, err)
+	assert.Equal(t, JobStatusCompleted, status)
+
+	result, err := job.WaitWithTimeout(0)
+	assert.NoError(t, err)
+	assert.NotNil(t, result)
+
+	err = job.Cancel()
+	assert.Error(t, err)
+}
+
+func TestBackendInterface(t *testing.T) {
+	backend := NewSimulatorBackend()
+	assert.NotNil(t, backend)
+
+	backends, err := backend.ListBackends()
+	assert.NoError(t, err)
+	assert.Len(t, backends, 1)
+	assert.Equal(t, "simulator", backends[0].Name)
+	assert.Equal(t, BackendTypeSimulator, backends[0].Type)
+	assert.Equal(t, BackendStatusOnline, backends[0].Status)
+	assert.Equal(t, 25, backends[0].NumQubits)
+	assert.Equal(t, "quo", backends[0].Provider)
 }
 
 // BenchmarkBellState benchmarks Bell state creation
@@ -232,8 +303,9 @@ func BenchmarkBellState(b *testing.B) {
 	for i := 0; i < b.N; i++ {
 		c := NewCircuit(2)
 		c.H(0).CX(0, 1)
-		sim := NewSimulator(c)
-		sim.Run()
+		backend := NewSimulatorBackend()
+		job, _ := backend.Submit(c, "simulator")
+		job.Wait()
 	}
 }
 
@@ -247,7 +319,8 @@ func BenchmarkLargeCircuit(b *testing.B) {
 		for j := 0; j < 9; j++ {
 			c.CX(Qubit(j), Qubit(j+1))
 		}
-		sim := NewSimulator(c)
-		sim.Run()
+		backend := NewSimulatorBackend()
+		job, _ := backend.Submit(c, "simulator")
+		job.Wait()
 	}
 }

@@ -1,84 +1,152 @@
 package quo
 
 import (
+	"fmt"
 	"math"
+	"sync/atomic"
+	"time"
 )
 
-// Simulator simulates a quantum circuit using state vector simulation.
-type Simulator struct {
-	circuit *Circuit
-	state   []complex128
+var jobCounter uint64
+
+// SimulatorBackend implements the Backend interface for local quantum circuit simulation.
+type SimulatorBackend struct{}
+
+// NewSimulatorBackend creates a new local simulator backend.
+func NewSimulatorBackend() *SimulatorBackend {
+	return &SimulatorBackend{}
 }
 
-// NewSimulator creates a new simulator for the given circuit.
-func NewSimulator(circuit *Circuit) *Simulator {
+// Submit submits a circuit for local simulation.
+// The backendName parameter is ignored since there's only one local simulator.
+// Returns a Job that completes immediately with the simulation results.
+func (sb *SimulatorBackend) Submit(circuit *Circuit, backendName string) (Job, error) {
+	if circuit == nil {
+		return nil, fmt.Errorf("circuit cannot be nil")
+	}
+
+	jobID := fmt.Sprintf("sim-%d-%d", time.Now().Unix(), atomic.AddUint64(&jobCounter, 1))
+
+	result := runSimulation(circuit)
+
+	return &SimulatorJob{
+		id:     jobID,
+		result: result,
+		status: JobStatusCompleted,
+	}, nil
+}
+
+// ListBackends returns information about the local simulator backend.
+func (sb *SimulatorBackend) ListBackends() ([]BackendInfo, error) {
+	return []BackendInfo{
+		{
+			Name:      "simulator",
+			Type:      BackendTypeSimulator,
+			Status:    BackendStatusOnline,
+			NumQubits: 25, // Maximum supported qubits
+			Version:   "1.0.0",
+			Provider:  "quo",
+		},
+	}, nil
+}
+
+// SimulatorJob represents a completed local simulation job.
+type SimulatorJob struct {
+	id     string
+	result *Result
+	status JobStatus
+}
+
+// ID returns the unique identifier for this job.
+func (sj *SimulatorJob) ID() string {
+	return sj.id
+}
+
+// Status returns the current status of the job.
+// Local simulation jobs complete immediately, so this always returns "completed".
+func (sj *SimulatorJob) Status() (JobStatus, error) {
+	return sj.status, nil
+}
+
+// Wait returns the simulation result immediately.
+// Since local simulation is synchronous, the result is already available.
+func (sj *SimulatorJob) Wait() (*Result, error) {
+	if sj.status == JobStatusFailed {
+		return nil, fmt.Errorf("job failed")
+	}
+	return sj.result, nil
+}
+
+// WaitWithTimeout returns the simulation result immediately, ignoring the timeout.
+// Since local simulation completes instantly, the timeout is not used.
+func (sj *SimulatorJob) WaitWithTimeout(timeout time.Duration) (*Result, error) {
+	return sj.Wait()
+}
+
+// Cancel attempts to cancel the job.
+// Since local simulation completes immediately, cancellation is not possible.
+func (sj *SimulatorJob) Cancel() error {
+	return fmt.Errorf("cannot cancel completed simulation job")
+}
+
+// runSimulation executes a circuit simulation using state vector simulation.
+func runSimulation(circuit *Circuit) *Result {
 	stateSize := 1 << circuit.QubitCount
 	state := make([]complex128, stateSize)
-	// Initialize to |0...0⟩ state
 	state[0] = 1.0
-	return &Simulator{
-		circuit: circuit,
-		state:   state,
-	}
-}
 
-// Run executes the circuit and returns the result.
-func (s *Simulator) Run() *Result {
-	for _, gate := range s.circuit.Gates {
+	for _, gate := range circuit.Gates {
 		if gate.Type == GateMeasure {
-			// Skip measurement gates in this simple implementation
+			// Skip measurement gates in simulation
 			// Measurements would collapse the state, but we just compute probabilities
 			continue
 		}
-		s.applyGate(gate)
+		applyGate(state, gate)
 	}
 
 	return &Result{
-		StateVector:  s.state,
+		StateVector:  state,
 		Measurements: make(map[Qubit]int),
 	}
 }
 
 // applyGate applies a gate to the current state vector.
-func (s *Simulator) applyGate(gate Gate) {
+func applyGate(state []complex128, gate Gate) {
 	if len(gate.Targets) == 1 {
-		s.applySingleQubitGate(gate)
+		applySingleQubitGate(state, gate)
 	} else if len(gate.Targets) == 2 {
-		s.applyTwoQubitGate(gate)
+		applyTwoQubitGate(state, gate)
 	} else if gate.Type == GateMCZ {
-		s.applyMultiControlledZ(gate)
+		applyMultiControlledZ(state, gate)
 	}
 }
 
 // applySingleQubitGate applies a single-qubit gate.
-func (s *Simulator) applySingleQubitGate(gate Gate) {
+func applySingleQubitGate(state []complex128, gate Gate) {
 	target := int(gate.Targets[0])
-	stateSize := len(s.state)
+	stateSize := len(state)
 
 	newState := make([]complex128, stateSize)
 
 	for i := 0; i < stateSize; i++ {
-		// Extract the bit value of the target qubit in state i
 		targetBit := (i >> target) & 1
-
-		// Determine the paired state (with target qubit flipped)
 		pairedState := i ^ (1 << target)
 
 		if targetBit == 0 {
-			newState[i] += gate.Matrix[0]*s.state[i] + gate.Matrix[1]*s.state[pairedState]
+			newState[i] += gate.Matrix[0]*state[i] + gate.Matrix[1]*state[pairedState]
 		} else {
-			newState[i] += gate.Matrix[2]*s.state[pairedState] + gate.Matrix[3]*s.state[i]
+			newState[i] += gate.Matrix[2]*state[pairedState] + gate.Matrix[3]*state[i]
 		}
 	}
 
-	s.state = newState
+	copy(state, newState)
 }
 
 // applyTwoQubitGate applies a two-qubit gate.
-func (s *Simulator) applyTwoQubitGate(gate Gate) {
+func applyTwoQubitGate(state []complex128, gate Gate) {
 	q0 := int(gate.Targets[0]) // control for cnot
 	q1 := int(gate.Targets[1]) // target for cnot
-	stateSize := len(s.state)
+	stateSize := len(state)
 
 	newState := make([]complex128, stateSize)
 
@@ -98,11 +166,11 @@ func (s *Simulator) applyTwoQubitGate(gate Gate) {
 			srcState = setBit(srcState, q1, col_bit_q1)
 
 			matrixElement := gate.Matrix[rowIdx*4+j]
-			newState[i] += matrixElement * s.state[srcState]
+			newState[i] += matrixElement * state[srcState]
 		}
 	}
 
-	s.state = newState
+	copy(state, newState)
 }
 
 // setBit sets the bit at position pos to value (0 or 1) in num.
@@ -113,51 +181,12 @@ func setBit(num, pos, value int) int {
 	return num | (1 << pos)
 }
 
-// GetState returns a copy of the current state vector.
-func (s *Simulator) GetState() []complex128 {
-	state := make([]complex128, len(s.state))
-	copy(state, s.state)
-	return state
-}
-
-// GetProbability returns the probability of measuring a specific basis state.
-func (s *Simulator) GetProbability(state int) float64 {
-	if state < 0 || state >= len(s.state) {
-		return 0
-	}
-	amp := s.state[state]
-	return real(amp)*real(amp) + imag(amp)*imag(amp)
-}
-
-// GetProbabilities returns probabilities for all basis states.
-func (s *Simulator) GetProbabilities() []float64 {
-	probs := make([]float64, len(s.state))
-	for i, amp := range s.state {
-		probs[i] = real(amp)*real(amp) + imag(amp)*imag(amp)
-	}
-	return probs
-}
-
-// Normalize ensures the state vector is normalized (for numerical stability).
-func (s *Simulator) Normalize() {
-	var norm float64
-	for _, amp := range s.state {
-		norm += real(amp)*real(amp) + imag(amp)*imag(amp)
-	}
-	norm = math.Sqrt(norm)
-	if norm > 0 {
-		for i := range s.state {
-			s.state[i] /= complex(norm, 0)
-		}
-	}
-}
-
 // applyMultiControlledZ applies a multi-controlled Z gate.
 // All qubits except the last are controls, the last is the target.
 // The phase is flipped only when all control qubits are |1⟩.
-func (s *Simulator) applyMultiControlledZ(gate Gate) {
+func applyMultiControlledZ(state []complex128, gate Gate) {
 	qubits := gate.Targets
-	stateSize := len(s.state)
+	stateSize := len(state)
 
 	// For each basis state
 	for i := 0; i < stateSize; i++ {
@@ -172,7 +201,39 @@ func (s *Simulator) applyMultiControlledZ(gate Gate) {
 
 		// If all controls are |1⟩, flip the phase
 		if allControlsSet {
-			s.state[i] = -s.state[i]
+			state[i] = -state[i]
+		}
+	}
+}
+
+// GetProbability returns the probability of measuring a specific basis state.
+func GetProbability(state []complex128, stateIndex int) float64 {
+	if stateIndex < 0 || stateIndex >= len(state) {
+		return 0
+	}
+	amp := state[stateIndex]
+	return real(amp)*real(amp) + imag(amp)*imag(amp)
+}
+
+// GetProbabilities returns probabilities for all basis states.
+func GetProbabilities(state []complex128) []float64 {
+	probs := make([]float64, len(state))
+	for i, amp := range state {
+		probs[i] = real(amp)*real(amp) + imag(amp)*imag(amp)
+	}
+	return probs
+}
+
+// Normalize ensures the state vector is normalized (for numerical stability).
+func Normalize(state []complex128) {
+	var norm float64
+	for _, amp := range state {
+		norm += real(amp)*real(amp) + imag(amp)*imag(amp)
+	}
+	norm = math.Sqrt(norm)
+	if norm > 0 {
+		for i := range state {
+			state[i] /= complex(norm, 0)
 		}
 	}
 }
